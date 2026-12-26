@@ -25,6 +25,7 @@ TEST_LABELS: Final = ("PYTEST_CURRENT_TEST", "NEXTEST_TEST_NAME")
 POLL_SECONDS: Final = 0.05
 STOP_SECONDS: Final = 5.0
 SHOWN_COMMAND: Final = 100
+SIGNAL_BASE: Final = 128
 FORWARDED: Final = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)
 
 EXIT_CODES: Final = """\
@@ -151,7 +152,7 @@ def run(command: Sequence[str]) -> int:
             for number in FORWARDED:
                 signal.signal(number, signal.SIG_DFL)
             code = os.waitstatus_to_exitcode(status)
-            return code if code >= 0 else 128 - code
+            return code if code >= 0 else SIGNAL_BASE - code
 
 
 def in_foreground() -> bool:
@@ -282,6 +283,9 @@ def check(options: argparse.Namespace) -> int:
         verdict = "unreadable" if not strays and proc.reap() else "clean"
     if options.kill and verdict == "strays":
         stop(options, strays)
+    if code >= SIGNAL_BASE:
+        # The command was cut off, most likely in the middle of a line.
+        print(file=sys.stderr)
     for line in lines(verdict, strays, kill=options.kill):
         print(line, file=sys.stderr)
     if options.json:

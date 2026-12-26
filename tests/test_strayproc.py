@@ -150,6 +150,32 @@ def test_sigterm_reaches_the_command() -> None:
         assert running.stdout.read() == "told\n"
 
 
+def test_the_verdict_has_a_line_of_its_own_after_an_interrupted_command() -> None:
+    done = subprocess.run(
+        [sys.executable, "-m", "strayproc", "--", "sh", "-c", "printf half; kill -TERM $$"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert done.returncode == 143
+    assert "\nstrayproc: nothing left behind\n" in done.stdout
+
+
+def test_a_process_with_an_environment_of_its_own_is_found_without_a_name(marker: str) -> None:
+    done = strayproc(
+        "--grace",
+        "0.1",
+        "--",
+        "sh",
+        "-c",
+        f"PYTEST_CURRENT_TEST=t env -i sleep {marker} >/dev/null 2>&1 & exit 0",
+    )
+    assert f"sleep {marker}" in done.stderr
+    assert "started by" not in done.stderr
+
+
 def test_a_signal_during_the_grace_ends_strayproc_at_once(marker: str) -> None:
     command = [
         sys.executable,
@@ -201,7 +227,7 @@ def test_a_stray_that_keeps_the_output_open_is_marked(marker: str) -> None:
 
 
 def test_the_example_names_the_test_and_the_port() -> None:
-    pytest_run = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "examples"]
+    pytest_run = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "examples/test_server.py"]
     done = strayproc("--kill", "--", *pytest_run)
     assert "1 passed" in done.stdout
     assert done.returncode == 1
@@ -210,6 +236,11 @@ def test_the_example_names_the_test_and_the_port() -> None:
     assert "-m http.server 8765\n" in done.stderr, (
         "the arguments are shown whole, whatever the program's folder"
     )
+
+
+def test_the_repaired_example_is_clean() -> None:
+    done = strayproc("--", sys.executable, "-m", "pytest", "-q", "examples/test_server_fixed.py")
+    assert (done.returncode, done.stderr) == (0, "strayproc: nothing left behind\n")
 
 
 def test_the_readme_shows_the_real_output() -> None:

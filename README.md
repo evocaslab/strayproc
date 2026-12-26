@@ -8,7 +8,7 @@ Status: experimental, not released yet.
 This test passes, and never stops its server ([examples/test_server.py](examples/test_server.py)):
 
 ```console
-$ strayproc --kill -- pytest -q examples
+$ strayproc --kill -- pytest -q examples/test_server.py
 .                                                                        [100%]
 1 passed in 0.14s
 strayproc: 1 process left behind
@@ -51,6 +51,19 @@ The exit code is the command's own when that is not 0. Otherwise 0 means that no
 was. 125, 126 and 127 mean the same as for `env` and `timeout`: strayproc failed, the command cannot run, the command
 was not found.
 
+## In CI
+
+[examples/github-actions.yml](examples/github-actions.yml) is a whole workflow. The part that matters:
+
+```yaml
+- run: uv tool install git+https://github.com/evocaslab/strayproc
+- run: strayproc --kill -- uvx pytest -q examples/test_server.py
+```
+
+The step goes red although every test passed. Its log ends with the block shown at the top of this page: "1 passed",
+then the process, the test and the port. The repair belongs in that test or its fixture:
+[examples/test_server_fixed.py](examples/test_server_fixed.py) stops the server also when the test fails.
+
 **A CI step that never ends?** Use `--kill`. The step waits until every process that holds its output is gone, and the
 report marks that one with "keeps your output open".
 
@@ -60,6 +73,34 @@ pytest and cargo-nextest put the name of the running test into the environment (
 `NEXTEST_TEST_NAME`), and every process started by the test inherits it. strayproc reads it back. A server started by a
 shared fixture carries the name of the first test that needed it. For another runner, set a variable of your own and
 name it with `--label`. The nextest name follows its documentation and is not covered by a test here.
+
+## Has it caught anything?
+
+Tried in December 2026 on five of our own test suites that start processes. The four that ran to the end were clean.
+Two were stopped half-way, as a CI timeout does, and left processes running:
+
+- An older version of one suite left a helper that waits in a loop for a file. strayproc named the right test. That was
+  a leak we knew: copies from earlier stopped runs were still looping on the same machine after three days. The moment
+  matters: the same suite stopped at another point left nothing.
+- The fifth suite left a background job that ended by itself within a minute. It was listed without a test name,
+  because that suite starts its programs with an environment of its own.
+
+So expect more from it where runs get cancelled or time out than from a suite that always finishes.
+
+## Compared with other tools
+
+Looked at in December 2026; the search was short.
+
+| Tool | Better than strayproc when | Not covered |
+| --- | --- | --- |
+| [cargo-nextest](https://nexte.st/book/leaky-tests) | your tests are Rust: it checks after each test, not once at the end, and can fail the run | a process whose output goes elsewhere |
+| A pytest fixture with [psutil](https://github.com/giampaolo/psutil) that compares children before and after each test | you use only pytest: ten lines, exact, no new tool | daemons that detached, and runs that were stopped |
+| [pytest-xprocess](https://pypi.org/project/pytest-xprocess/) | pytest should manage a long-lived server on purpose | processes not started through it |
+| [pyleak](https://pypi.org/project/pyleak/) | you look for leaked asyncio tasks or threads | processes |
+| [grim-reaper](https://github.com/juntyr/grim-reaper), [orphan-reaper](https://github.com/maandree/orphan-reaper) | you want signals passed on, or a tidy process tree | they report nothing |
+| `systemd-run --scope`, cgroups | you need a hard border around a command, also against a killed wrapper | which test it was |
+
+What strayproc adds is the combination: any command, silent and detached processes too, and the name of the test.
 
 ## In plain words
 
@@ -79,6 +120,9 @@ Where the comparison breaks:
 
 - **Work handed to somebody else.** A container started through the Docker daemon, a systemd unit or a `cron` job is
   not a child of your command.
+- **A process that ends before the command does.** It looks once, at the end, not after each test.
+- **The test's name, when a test starts programs with a fresh environment.** The process is still listed.
+- **Anything, when strayproc itself is killed with SIGKILL.** SIGTERM and Ctrl-C are passed on, and it still reports.
 - **Other leftovers:** files, threads, database rows.
 - **Other systems.** macOS and Windows have no counterpart to the Linux call it relies on.
 - If the kernel says that a process is left but `/proc` does not show it, strayproc says so and fails. It never calls
