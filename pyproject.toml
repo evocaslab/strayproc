@@ -33,7 +33,8 @@ ignore = ["D203", "D213", "COM812", "ISC001", "CPY001", "D104"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S", "D103", "PLR2004", "INP001"]
-"examples/**" = ["S", "INP001"]
+"examples/**" = ["S", "INP001", "PLR2004"]
+"src/strayproc/cli.py" = ["T201"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

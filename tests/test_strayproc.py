@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -112,7 +113,7 @@ def test_warn_reports_and_passes(marker: str) -> None:
 
 def test_allow_covers_a_process_and_its_children(marker: str) -> None:
     inner = f"sh -c 'sleep {marker}; : expected-daemon' >/dev/null 2>&1 & exit 0"
-    allowed = strayproc("--grace", "0.1", "--allow", "expected-daemon", "--kill", "--", "sh", "-c", inner)
+    allowed = strayproc("--grace", "1", "--allow", "expected-daemon", "--kill", "--", "sh", "-c", inner)
     assert allowed.returncode == 0
     assert "nothing left behind (2 allowed)" in allowed.stderr
     assert len(pids(marker)) == 1
@@ -149,14 +150,42 @@ def test_sigterm_reaches_the_command() -> None:
         assert running.stdout.read() == "told\n"
 
 
+def test_a_signal_during_the_grace_ends_strayproc_at_once(marker: str) -> None:
+    command = [
+        sys.executable,
+        "-m",
+        "strayproc",
+        "--grace",
+        "25",
+        "--",
+        "sh",
+        "-c",
+        f"sleep {marker} & echo out",
+    ]
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True) as running:
+        assert running.stdout is not None
+        assert running.stdout.readline() == "out\n"
+        time.sleep(1)
+        running.send_signal(signal.SIGTERM)
+        try:
+            assert running.wait(5) == -signal.SIGTERM
+        finally:
+            running.kill()
+            os.kill(pids(marker)[0], signal.SIGKILL)
+
+
 def test_json_holds_the_facts(marker: str, tmp_path: Path) -> None:
     report = tmp_path / "report.json"
-    strayproc("--grace", "0.1", "--json", str(report), "--label", "STEP", "--", *leak(marker), env={"STEP": "x"})
+    options = ["--grace", "0.1", "--json", str(report), "--label", "STEP"]
+    strayproc(*options, "--", *leak(marker), env={"STEP": "x"})
     data = json.loads(report.read_text())
     assert (data["schema_version"], data["verdict"], data["command_exit_code"]) == (1, "strays", 0)
     [stray] = data["strays"]
     assert stray["command"] == ["sleep", marker]
-    assert (stray["allowed"], stray["stopped"], stray["ports"], stray["holds_output"]) == (False, False, [], False)
+    assert not stray["allowed"]
+    assert not stray["stopped"]
+    assert not stray["holds_output"]
+    assert stray["ports"] == []
     assert stray["labels"] == {}, "a value strayproc itself was started with says nothing about the stray"
 
 
@@ -172,11 +201,25 @@ def test_a_stray_that_keeps_the_output_open_is_marked(marker: str) -> None:
 
 
 def test_the_example_names_the_test_and_the_port() -> None:
-    done = strayproc("--kill", "--", sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "examples")
+    pytest_run = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "examples"]
+    done = strayproc("--kill", "--", *pytest_run)
     assert "1 passed" in done.stdout
     assert done.returncode == 1
     assert "started by examples/test_server.py::test_home_page" in done.stderr
     assert "listens on 8765" in done.stderr
+    assert "-m http.server 8765\n" in done.stderr, (
+        "the arguments are shown whole, whatever the program's folder"
+    )
+
+
+def test_the_readme_shows_the_real_output() -> None:
+    shown = (ROOT / "README.md").read_text().split("```console\n")[1].split("$ echo")[0].splitlines()
+    command = shown[0].removeprefix("$ strayproc ").split()
+    path = f"{Path(sys.executable).parent}:{os.environ['PATH']}"
+    done = strayproc(*command, env={"PATH": path})
+    # The pid and the times differ on every run, and python may be called python3.
+    varying = re.compile(r"\d+(?=  python)|python\S*(?= -m)|[\d.]+(?=s$| s old)", re.MULTILINE)
+    assert varying.sub("_", done.stdout + done.stderr) == varying.sub("_", "\n".join(shown[1:]) + "\n")
 
 
 def test_a_process_that_proc_hides_is_never_called_clean(marker: str, tmp_path: Path) -> None:
@@ -185,7 +228,9 @@ def test_a_process_that_proc_hides_is_never_called_clean(marker: str, tmp_path: 
         f"proc.PROC = Path({str(tmp_path)!r});"
         f"sys.argv[1:] = {['--grace', '0.1', '--', *leak(marker)]!r}; cli.entry()"
     )
-    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=30, check=False)
+    done = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, timeout=30, check=False
+    )
     assert done.returncode == 1
     assert "cannot see" in done.stderr
 
