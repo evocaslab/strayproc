@@ -4,6 +4,7 @@ default:
     just --list
 
 # The gate: the same commands as in AGENTS.md and CI
+[group('quality')]
 q-check:
     uv sync --locked
     uv run ruff check
