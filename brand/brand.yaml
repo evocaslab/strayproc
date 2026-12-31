@@ -1,0 +1,14 @@
+# A light kit: `brandforge build` draws the mark from the name and the colour.
+schema: 1
+profile: cli
+name: "strayproc"
+tagline: "Names the processes your tests left behind."
+mark:
+  colour: "#5B4B8A"
+  letters: "sp"
+legal:
+  owner: EvoCASLab
+  artwork_license: LicenseRef-All-Rights-Reserved
+  license_file: legal/all-rights-reserved.txt
+  trademark:
+    en: "The strayproc name and mark are not part of the MIT or Apache-2.0 licence of the code. A fork uses another name and mark."

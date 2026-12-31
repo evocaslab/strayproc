@@ -26,6 +26,10 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/strayproc"]
 
+# The artwork has its own licence (all rights reserved), so no package carries it.
+[tool.hatch.build.targets.sdist]
+exclude = ["/brand", "/LICENSES/LicenseRef-All-Rights-Reserved.txt"]
+
 [tool.ruff]
 line-length = 110
 src = ["src", "tests"]
