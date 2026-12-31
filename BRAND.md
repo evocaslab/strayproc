@@ -1,9 +1,15 @@
-# strayproc
+# strayproc brand
 
-Run a command, then name the processes it left behind and the tests that started them.
+A light kit: [brand/brand.yaml](brand/brand.yaml) holds the name, the tagline, the colour and the letters of the mark,
+and [brandforge](https://github.com/evocaslab/brandforge) draws the rest into `brand/generated/`.
 
-Write **strayproc** in lowercase. Use `evocaslab-strayproc` for the package and the long command name.
-See [TRADEMARKS.md](TRADEMARKS.md) for use of the name and marks.
+- Name: `strayproc`, lower case, one word. The package and the long command name are `evocaslab-strayproc`.
+- Tagline: Names the processes your tests left behind.
+- Colour: `#5B4B8A`. Letters of the mark: `sp`.
 
-Initialize the light kit once with `brandforge init . --light`. Edit only `brand/brand.yaml`, then run
-`brandforge build .` from the repository root. Commit the source, generated assets and manifest together.
+To change it, edit `brand/brand.yaml`, then run `brandforge build .` and `brandforge check . --strict` (0.4.0 or
+newer), and commit `brand/generated/`. Do not edit the generated files.
+
+The artwork is not covered by the licence of the code
+([brand/legal/all-rights-reserved.txt](brand/legal/all-rights-reserved.txt)). Use of the name:
+[TRADEMARKS.md](TRADEMARKS.md).

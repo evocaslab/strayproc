@@ -42,10 +42,13 @@ jobs:
           </style>
           <main>
           EOF
-          gh api markdown -F text=@README.md -f mode=gfm >> _site/index.html
+          # A `blob` link shows a page, not the image itself, so the banner needs its raw address.
+          raw="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA"
+          gh api markdown -F text=@README.md -f mode=gfm \
+            | sed -E "s#(src|srcset)=\"brand/#\1=\"$raw/brand/#g" >> _site/index.html
           echo '</main></html>' >> _site/index.html
           grep -q '<h1' _site/index.html
-      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: _site
 
@@ -62,4 +65,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@decdde0ac072f6dc577f7d7acf4b868f7a10d4ac # v4.0.5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

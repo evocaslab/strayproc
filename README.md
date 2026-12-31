@@ -1,5 +1,10 @@
 # strayproc
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/generated/banner-dark.svg">
+  <img alt="strayproc" src="brand/generated/banner.svg" width="591">
+</picture>
+
 **Your tests pass, and a server they started is still running.** `strayproc` runs a command, then names every process
 it left behind and the test that started it. For anyone whose test suite or CI job starts other programs, on Linux.
 
