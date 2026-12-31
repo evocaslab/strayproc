@@ -7,6 +7,8 @@ EvoCASLab.
 
 ## Permitted use
 
+See the [brand guide](BRAND.md) for how to write the project and package names.
+
 You may use the names **EvoCASLab** and **strayproc** without prior permission for truthful, nominative reference:
 
 - Referring to this project, linking to it, or stating that your software uses or is compatible with `strayproc`.
