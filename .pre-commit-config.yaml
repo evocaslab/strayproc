@@ -1,7 +1,7 @@
 # Commit hooks: keep text files tidy, then the gate of AGENTS.md and CI (versions from uv.lock).
 repos:
   - repo: https://github.com/evocaslab/dossier
-    rev: 1e760f1c8ee5cbb83e2d43258864e3ece9cb40d1 # frozen: v0.10.0
+    rev: 5973e4261d9111ed0c46fdd5fa2c02802920d339 # frozen: archive/superseded/dependabot-github_actions-astral-sh-setup-uv-10.4.0
     # README.registry.md against README.md, and the user stories against their tests.
     # `boundaries` is skipped by the hook: tests/test_boundaries.py runs in the pytest hook.
     hooks:
