@@ -1,0 +1,33 @@
+# Commit hooks: keep text files tidy, then the gate of AGENTS.md and CI (versions from uv.lock).
+repos:
+  - repo: builtin
+    hooks:
+      - id: check-merge-conflict
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+      - id: end-of-file-fixer
+      - id: check-added-large-files
+      - id: check-yaml
+      - id: check-toml
+
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: uv run --locked ruff check
+        language: system
+        types: [python]
+        pass_filenames: false
+      - id: ruff-format
+        name: ruff format
+        entry: uv run --locked ruff format --check
+        language: system
+        types: [python]
+        pass_filenames: false
+      - id: pytest
+        # Run under strayproc: our own tests must clean up too.
+        name: pytest
+        entry: uv run --locked strayproc -- pytest -q
+        language: system
+        files: ^(src/|tests/|examples/|README\.md$|pyproject\.toml$|uv\.lock$)
+        pass_filenames: false
