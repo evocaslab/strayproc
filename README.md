@@ -140,7 +140,7 @@ how to use the tool; `strayproc agent-help` prints the options, exit codes and t
 
 [Why this and not another tool](WHY.md), [how it works](ARCHITECTURE.md), [changes](CHANGELOG.md),
 [security](https://github.com/evocaslab/.github/blob/main/SECURITY.md),
-[contributing](https://github.com/evocaslab/.github/blob/main/CONTRIBUTING.md).
+[contributing](CONTRIBUTING.md).
 
 ## How this is built
 
@@ -150,4 +150,4 @@ written first and seen failing. Not every line is reviewed by a person. The work
 
 ## License
 
-MIT or Apache-2.0, at your option: [LICENSE](LICENSE).
+MIT or Apache-2.0, at your option: [LICENSE](LICENSE). Names and logos are not covered: [TRADEMARKS.md](TRADEMARKS.md).
