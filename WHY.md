@@ -9,7 +9,8 @@ If one of the others fits, use it. An issue that names one we missed is welcome.
 
 ## Choices
 
-- **A wrapper, not a pytest plugin.** Shell scripts, `make` and other test runners leak in the same way.
+- **A wrapper, not a pytest plugin.** Shell scripts, `make` and other test runners leak in the same way
+  ([decision](docs/decisions/D-261231-a-wrapper-not-a-pytest-plugin.md)).
 - **It fails by default and kills only when asked.** Killing quietly would hide the fault in the test.
 - **Python, without dependencies.** Test machines mostly have it, and the tool only reads `/proc` and makes one system
   call. A static binary would suit containers without Python; that is worth a port once somebody needs it.

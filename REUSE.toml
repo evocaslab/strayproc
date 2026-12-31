@@ -1,0 +1,11 @@
+version = 1
+
+SPDX-PackageName = "strayproc"
+SPDX-PackageSupplier = "EvoCASLab"
+SPDX-PackageDownloadLocation = "https://github.com/evocaslab/strayproc"
+
+[[annotations]]
+path = "**"
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 EvoCASLab"
+SPDX-License-Identifier = "MIT OR Apache-2.0"
