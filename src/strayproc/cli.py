@@ -280,7 +280,9 @@ def check(options: argparse.Namespace) -> int:
     if any(not s.allowed for s in strays):
         verdict = "strays"
     else:
-        verdict = "unreadable" if not strays and proc.reap() else "clean"
+        # An allowed process keeps reap() true, so then the kernel is asked about each child by itself.
+        hidden = proc.reap() and (not strays or proc.hidden_child())
+        verdict = "unreadable" if hidden else "clean"
     if options.kill and verdict == "strays":
         stop(options, strays)
     if code >= SIGNAL_BASE:

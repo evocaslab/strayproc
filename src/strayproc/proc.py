@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import ctypes
+import itertools
 import os
 import signal
 import time
@@ -66,6 +67,32 @@ def reap() -> bool:
             return False
         if pid == 0:
             return True
+
+
+def _pids_since_ours() -> Iterable[int]:
+    """Return the pids handed out after ours: the kernel gives them in turn, so all below us are there."""
+    probe = os.fork()
+    if probe == 0:
+        os._exit(0)
+    os.waitpid(probe, 0)
+    mine = os.getpid()
+    if probe > mine:
+        return range(mine + 1, probe)
+    # The numbers started again from the bottom.
+    top = int(Path("/proc/sys/kernel/pid_max").read_text())
+    return itertools.chain(range(mine + 1, top), range(1, probe))
+
+
+def hidden_child() -> bool:
+    """Return whether a live child of ours is one that /proc does not show. Each pid is put to the kernel."""
+    for pid in _pids_since_ours():
+        if _read(pid):
+            continue
+        with contextlib.suppress(ChildProcessError):
+            # None: a child that is still running. WNOWAIT leaves an ended one to be collected.
+            if os.waitid(os.P_PID, pid, os.WEXITED | os.WNOHANG | os.WNOWAIT) is None:
+                return True
+    return False
 
 
 def _read(pid: int) -> Process | None:

@@ -266,6 +266,24 @@ def test_a_process_that_proc_hides_is_never_called_clean(marker: str, tmp_path: 
     assert "cannot see" in done.stderr
 
 
+def test_an_allowed_process_does_not_cover_a_hidden_one(marker: str, tmp_path: Path) -> None:
+    # A /proc of our own that shows the allowed process only: the command links it in.
+    inner = (
+        f"sh -c 'sleep {marker}; : expected-daemon' >/dev/null 2>&1 & ln -s /proc/$! {tmp_path}/$!; "
+        f"sleep {marker} >/dev/null 2>&1 & exit 0"
+    )
+    args = ["--grace", "0.5", "--allow", "expected-daemon", "--", "sh", "-c", inner]
+    code = (
+        "import sys; from pathlib import Path; from strayproc import cli, proc;"
+        f"proc.PROC = Path({str(tmp_path)!r}); sys.argv[1:] = {args!r}; cli.entry()"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, timeout=30, check=False
+    )
+    assert "cannot see" in done.stderr
+    assert done.returncode == 1
+
+
 def test_a_clean_run_does_not_wait_for_the_grace() -> None:
     start = time.monotonic()
     done = strayproc("--grace", "20", "--", "true")
