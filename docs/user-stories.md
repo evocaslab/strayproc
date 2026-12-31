@@ -118,6 +118,8 @@ accept:
     test: test_a_death_by_signal_becomes_128_plus_its_number
   - gwt: Given a process that the kernel reports but /proc does not show, when run, then the run fails and says it cannot see it.
     test: test_a_process_that_proc_hides_is_never_called_clean
+  - gwt: Given an allowed process and another that /proc does not show, when run, then the allowed one does not make the run pass.
+    test: test_an_allowed_process_does_not_cover_a_hidden_one
 proof:
   cmd: uv run --locked pytest
 ```
