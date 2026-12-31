@@ -3,14 +3,9 @@ repos:
   - repo: https://github.com/evocaslab/dossier
     rev: 1e760f1c8ee5cbb83e2d43258864e3ece9cb40d1 # frozen: v0.10.0
     # README.registry.md against README.md, and the user stories against their tests.
-    # One check each: with no decision record yet, the whole set would answer "unknown" and stop every commit.
+    # `boundaries` is skipped by the hook: tests/test_boundaries.py runs in the pytest hook.
     hooks:
       - id: dossier
-        name: dossier registry
-        args: [registry]
-      - id: dossier
-        name: dossier stories
-        args: [stories]
 
   - repo: builtin
     hooks:

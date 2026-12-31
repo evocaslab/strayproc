@@ -8,7 +8,7 @@ parts:
   purpose:
     present: [README.md]
   reasoning:
-    present: [WHY.md]
+    present: [WHY.md, docs/decisions/D-261231-a-wrapper-not-a-pytest-plugin.md]
   design:
     present: [ARCHITECTURE.md, docs/user-stories.md]
   contract:
@@ -19,3 +19,5 @@ parts:
     exempt: the README, --help and agent-help are the help
   agents:
     present: [AGENTS.md, skills/strayproc/SKILL.md]
+boundaries: # reading /proc never imports the command line
+  cmd: [uv, run, --locked, pytest, -q, tests/test_boundaries.py]
