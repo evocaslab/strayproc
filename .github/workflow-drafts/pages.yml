@@ -1,0 +1,65 @@
+name: pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # runner-exception(build): Prepare public documentation on a fresh GitHub-hosted runner.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Render the README and resolve source links at this revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir _site
+          cat > _site/index.html <<EOF
+          <!doctype html>
+          <html lang="en">
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>strayproc — find processes left behind by tests</title>
+          <base href="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/">
+          <style>
+            body { max-width: 76ch; margin: 3rem auto; padding: 0 1rem; font: 1.1rem/1.6 system-ui; }
+            pre, table { display: block; overflow-x: auto; }
+            pre, th, td { padding: .6rem; background: #f3f5f7; }
+            th, td { text-align: left; vertical-align: top; }
+          </style>
+          <main>
+          EOF
+          gh api markdown -F text=@README.md -f mode=gfm >> _site/index.html
+          echo '</main></html>' >> _site/index.html
+          grep -q '<h1' _site/index.html
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    # runner-exception(deploy): Deploy with a GitHub-hosted runner and the Pages environment.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@decdde0ac072f6dc577f7d7acf4b868f7a10d4ac # v4.0.5
