@@ -1,5 +1,17 @@
 # Commit hooks: keep text files tidy, then the gate of AGENTS.md and CI (versions from uv.lock).
 repos:
+  - repo: https://github.com/evocaslab/dossier
+    rev: 1e760f1c8ee5cbb83e2d43258864e3ece9cb40d1 # frozen: v0.10.0
+    # README.registry.md against README.md, and the user stories against their tests.
+    # One check each: with no decision record yet, the whole set would answer "unknown" and stop every commit.
+    hooks:
+      - id: dossier
+        name: dossier registry
+        args: [registry]
+      - id: dossier
+        name: dossier stories
+        args: [stories]
+
   - repo: builtin
     hooks:
       - id: check-merge-conflict

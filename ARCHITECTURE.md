@@ -1,7 +1,8 @@
 # Architecture
 
 Two modules: [`proc.py`](src/strayproc/proc.py) reads `/proc` and sends signals, [`cli.py`](src/strayproc/cli.py) runs
-the command, decides and reports.
+the command, decides and reports. What a user reaches with it, and the test that proves it:
+[docs/user-stories.md](docs/user-stories.md).
 
 1. **Adopt.** `prctl(PR_SET_CHILD_SUBREAPER)` makes strayproc the parent of every descendant whose own parent ends. A
    daemon that forks twice and leaves the session still ends up here, so nothing has to be guessed from names.
