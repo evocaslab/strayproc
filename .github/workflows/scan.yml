@@ -1,0 +1,42 @@
+# Static scan of strayproc with ommascan. No token, no secret.
+# It runs on a GitHub-hosted runner, never on our own: a pull request could run code there. The hosted image has no
+# scanner yet, so the job is skipped (shown as skipped, never green) until the repository variable OMMASCAN_CI is
+# `true`; from then on a missing scanner fails the run. Never for a fork's pull request.
+name: scan
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: scan-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ommascan:
+    if: >-
+      !github.event.repository.private &&
+      vars.OMMASCAN_CI == 'true'
+      && github.event.pull_request.head.repo.fork != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A pull request's scan reports only lines changed since its base.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: ommascan (built-in rules, fails on high)
+        env:
+          OMMASCAN_DIFF_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if ! command -v ommascan-ci >/dev/null; then
+            echo "::error::ommascan-ci is missing on the runner; nothing was scanned (install it, or unset OMMASCAN_CI)"
+            exit 1
+          fi
+          ommascan-ci
