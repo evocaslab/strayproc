@@ -9,6 +9,7 @@ import sys
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from typing import TypedDict, cast
 
 import pytest
 
@@ -16,9 +17,29 @@ ROOT = Path(__file__).parents[1]
 SECONDS = iter(range(40_000 + os.getpid() % 10_000 * 100, 10_000_000))
 
 
+class Row(TypedDict):
+    """One stray of the JSON report, as far as the tests read it."""
+
+    command: list[str]
+    allowed: bool
+    stopped: bool
+    holds_output: bool
+    ports: list[int]
+    labels: dict[str, str]
+
+
+class Report(TypedDict):
+    """The JSON report, as far as the tests read it."""
+
+    schema_version: int
+    verdict: str
+    command_exit_code: int
+    strays: list[Row]
+
+
 def pids(marker: str) -> list[int]:
     """Return the live processes whose command line is `sleep <marker>`."""
-    found = []
+    found: list[int] = []
     for folder in Path("/proc").glob("[0-9]*"):
         try:
             if (folder / "cmdline").read_bytes() == b"sleep\0" + marker.encode() + b"\0":
@@ -127,7 +148,7 @@ def test_a_death_by_signal_becomes_128_plus_its_number() -> None:
 
 def test_own_errors_use_the_codes_of_env_and_timeout(tmp_path: Path) -> None:
     plain = tmp_path / "plain"
-    plain.write_text("")
+    _ = plain.write_text("")
     assert strayproc("--", "no-such-command-here").returncode == 127
     assert strayproc("--", str(plain)).returncode == 126
     assert strayproc("--grace", "soon", "--", "true").returncode == 125
@@ -203,8 +224,8 @@ def test_a_signal_during_the_grace_ends_strayproc_at_once(marker: str) -> None:
 def test_json_holds_the_facts(marker: str, tmp_path: Path) -> None:
     report = tmp_path / "report.json"
     options = ["--grace", "0.1", "--json", str(report), "--label", "STEP"]
-    strayproc(*options, "--", *leak(marker), env={"STEP": "x"})
-    data = json.loads(report.read_text())
+    _ = strayproc(*options, "--", *leak(marker), env={"STEP": "x"})
+    data = cast("Report", json.loads(report.read_text()))
     assert (data["schema_version"], data["verdict"], data["command_exit_code"]) == (1, "strays", 0)
     [stray] = data["strays"]
     assert stray["command"] == ["sleep", marker]

@@ -14,7 +14,16 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # The check the branch rule of main requires: one result for every Python version below.
   gate:
+    needs: tests
+    if: ${{ always() }}
+    runs-on: ${{ github.event.repository.private && vars.RUNNER && fromJSON(vars.RUNNER) || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    steps:
+      - run: test "${{ needs.tests.result }}" = success
+
+  tests:
     runs-on: ${{ github.event.repository.private && vars.RUNNER && fromJSON(vars.RUNNER) || 'ubuntu-latest' }}
     timeout-minutes: 10
     permissions:

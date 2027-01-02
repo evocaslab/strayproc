@@ -74,7 +74,7 @@ def _pids_since_ours() -> Iterable[int]:
     probe = os.fork()
     if probe == 0:
         os._exit(0)
-    os.waitpid(probe, 0)
+    _ = os.waitpid(probe, 0)
     mine = os.getpid()
     if probe > mine:
         return range(mine + 1, probe)

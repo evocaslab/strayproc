@@ -5,18 +5,23 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from typing import TYPE_CHECKING, cast
+
+if TYPE_CHECKING:
+    from http.client import HTTPResponse
 
 PORT = 8765
 
 
 def test_home_page() -> None:
     """The page answers. Nothing here stops the server."""
-    subprocess.Popen(
+    _ = subprocess.Popen(
         [sys.executable, "-m", "http.server", str(PORT)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
     )
     for _ in range(100):
         try:
-            with urllib.request.urlopen(f"http://localhost:{PORT}") as page:
+            # urlopen is typed as Any
+            with cast("HTTPResponse", urllib.request.urlopen(f"http://localhost:{PORT}")) as page:
                 assert page.status == 200
                 return
         except urllib.error.URLError:
