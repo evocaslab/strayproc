@@ -43,5 +43,10 @@ ignore = ["D203", "D213", "COM812", "ISC001", "CPY001", "D104"]
 "examples/**" = ["S", "INP001", "PLR2004"]
 "src/strayproc/cli.py" = ["T201"]
 
+[tool.basedpyright]
+typeCheckingMode = "all"
+failOnWarnings = true
+include = ["src", "tests", "examples"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

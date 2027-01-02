@@ -6,8 +6,12 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Iterator
+from typing import TYPE_CHECKING, cast
 
 import pytest
+
+if TYPE_CHECKING:
+    from http.client import HTTPResponse
 
 PORT = 8795
 
@@ -27,7 +31,8 @@ def test_home_page(server: str) -> None:
     """The page answers, and nothing is left afterwards."""
     for _ in range(100):
         try:
-            with urllib.request.urlopen(server) as page:
+            # urlopen is typed as Any
+            with cast("HTTPResponse", urllib.request.urlopen(server)) as page:
                 assert page.status == 200
                 return
         except urllib.error.URLError:

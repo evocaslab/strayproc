@@ -11,7 +11,7 @@ import signal
 import sys
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING, Final, NoReturn
+from typing import TYPE_CHECKING, Final, NoReturn, cast, override
 
 from strayproc import __version__, proc
 
@@ -62,9 +62,25 @@ Command lines are printed as they are: a secret passed as an argument appears in
 """
 
 
+class Options(argparse.Namespace):
+    """Our options with their types. argparse keeps what is set here, so these are the defaults."""
+
+    def __init__(self) -> None:
+        """Set every option to its default."""
+        super().__init__()
+        self.kill: bool = False
+        self.warn: bool = False
+        self.grace: float = 1.0
+        self.allow: list[re.Pattern[str]] = []
+        self.label: list[str] = []
+        self.json: Path | None = None
+        self.command: list[str] = []
+
+
 class Parser(argparse.ArgumentParser):
     """argparse exits with 2, which would look like the command's own code."""
 
+    @override
     def error(self, message: str) -> NoReturn:
         """Print the usage and leave with our own code."""
         self.print_usage(sys.stderr)
@@ -88,7 +104,7 @@ def pattern(text: str) -> re.Pattern[str]:
         raise argparse.ArgumentTypeError(message) from error
 
 
-def parse(args: Sequence[str]) -> argparse.Namespace:
+def parse(args: Sequence[str]) -> Options:
     """Read our options; everything after them is the command."""
     parser = Parser(
         prog="strayproc",
@@ -98,28 +114,29 @@ def parse(args: Sequence[str]) -> argparse.Namespace:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         allow_abbrev=False,
     )
-    parser.add_argument("--kill", action="store_true", help="stop the strays; the run still fails")
-    parser.add_argument("--warn", action="store_true", help="report, but exit with the command's own code")
-    parser.add_argument(
-        "--grace", type=seconds, default=1.0, metavar="SECONDS", help="time to end by itself (default 1)"
+    _ = parser.add_argument("--kill", action="store_true", help="stop the strays; the run still fails")
+    _ = parser.add_argument(
+        "--warn", action="store_true", help="report, but exit with the command's own code"
     )
-    parser.add_argument(
+    _ = parser.add_argument(
+        "--grace", type=seconds, metavar="SECONDS", help="time to end by itself (default 1)"
+    )
+    _ = parser.add_argument(
         "--allow",
         type=pattern,
         action="append",
-        default=[],
         metavar="REGEX",
         help="expect a process whose command line matches, and all below it; repeatable",
     )
-    parser.add_argument(
-        "--label", action="append", default=[], metavar="NAME", help="also show this environment variable"
+    _ = parser.add_argument(
+        "--label", action="append", metavar="NAME", help="also show this environment variable"
     )
-    parser.add_argument("--json", type=Path, metavar="FILE", help="write the report to FILE")
-    parser.add_argument(
+    _ = parser.add_argument("--json", type=Path, metavar="FILE", help="write the report to FILE")
+    _ = parser.add_argument(
         "--version", action="version", version=f"strayproc {__version__} (evocaslab-strayproc)"
     )
-    parser.add_argument("command", nargs=argparse.REMAINDER, help=argparse.SUPPRESS)
-    options = parser.parse_args(args)
+    _ = parser.add_argument("command", nargs=argparse.REMAINDER, help=argparse.SUPPRESS)
+    options = parser.parse_args(args, Options())
     if options.command[:1] == ["--"]:
         del options.command[0]
     if not options.command:
@@ -139,9 +156,11 @@ def run(command: Sequence[str]) -> int:
             os.kill(child[0], number)
 
     for number in FORWARDED:
-        signal.signal(number, forward)
+        _ = signal.signal(number, forward)
     # Python ignores these two, and an ignored signal stays ignored in the command.
-    child.append(os.posix_spawnp(command[0], command, os.environ, setsigdef=[signal.SIGPIPE, signal.SIGXFSZ]))
+    child.append(
+        os.posix_spawnp(command[0], list(command), os.environ, setsigdef=[signal.SIGPIPE, signal.SIGXFSZ])
+    )
     for number in early:
         os.kill(child[0], number)
     while True:
@@ -150,7 +169,7 @@ def run(command: Sequence[str]) -> int:
         if pid == child[0]:
             # From here on a signal is meant for us: end at once, also in a long grace.
             for number in FORWARDED:
-                signal.signal(number, signal.SIG_DFL)
+                _ = signal.signal(number, signal.SIG_DFL)
             code = os.waitstatus_to_exitcode(status)
             return code if code >= 0 else SIGNAL_BASE - code
 
@@ -164,7 +183,7 @@ def in_foreground() -> bool:
         return False
 
 
-def look(options: argparse.Namespace) -> list[proc.Stray]:
+def look(options: Options) -> list[proc.Stray]:
     """Describe what lives below us now. An allowed process covers everything it started."""
     strays: list[proc.Stray] = []
     allowed: set[int] = set()
@@ -178,9 +197,7 @@ def look(options: argparse.Namespace) -> list[proc.Stray]:
     return strays
 
 
-def settle(
-    options: argparse.Namespace, limit: float, step: Callable[[list[proc.Stray]], None]
-) -> list[proc.Stray]:
+def settle(options: Options, limit: float, step: Callable[[list[proc.Stray]], None]) -> list[proc.Stray]:
     """Look again until only allowed processes are left or the time is up; `step` acts on each look.
 
     A process that was forked a moment ago still shows its parent's command line, so `--allow` could match it
@@ -201,7 +218,7 @@ def settle(
         time.sleep(POLL_SECONDS)
 
 
-def stop(options: argparse.Namespace, found: list[proc.Stray]) -> None:
+def stop(options: Options, found: list[proc.Stray]) -> None:
     """Stop the strays, also those that appear meanwhile, and mark in `found` the ones that are gone."""
     told: set[tuple[int, int]] = set()
 
@@ -215,7 +232,7 @@ def stop(options: argparse.Namespace, found: list[proc.Stray]) -> None:
         for stray in strays:
             proc.send(stray.process, signal.SIGKILL)
 
-    settle(options, STOP_SECONDS, ask)
+    _ = settle(options, STOP_SECONDS, ask)
     left = {s.process.key for s in settle(options, STOP_SECONDS, force)}
     for stray in found:
         stray.stopped = not stray.allowed and stray.process.key not in left
@@ -272,7 +289,7 @@ def as_json(verdict: str, command: Sequence[str], code: int, strays: list[proc.S
     return json.dumps(report, indent=2) + "\n"
 
 
-def check(options: argparse.Namespace) -> int:
+def check(options: Options) -> int:
     """Run the command, look at what is left, report, and return the exit code."""
     proc.adopt_orphans()
     code = run(options.command)
@@ -291,7 +308,7 @@ def check(options: argparse.Namespace) -> int:
     for line in lines(verdict, strays, kill=options.kill):
         print(line, file=sys.stderr)
     if options.json:
-        options.json.write_text(as_json(verdict, options.command, code, strays), encoding="utf-8")
+        _ = options.json.write_text(as_json(verdict, options.command, code, strays), encoding="utf-8")
     return code or (0 if options.warn or verdict == "clean" else STRAYS)
 
 
@@ -309,7 +326,7 @@ def main(args: Sequence[str]) -> int:
     except OSError as error:
         print(f"strayproc: error: {error}", file=sys.stderr)
         # Only the start of the command names a file that is this very command.
-        if error.filename != options.command[0]:
+        if cast("object", error.filename) != options.command[0]:  # typed as Any
             return OWN_ERROR
         return NOT_FOUND if isinstance(error, FileNotFoundError) else NOT_RUNNABLE
 
